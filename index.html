@@ -217,6 +217,32 @@
             outline: 2px solid var(--gold);
         }
         .video-control-btn.favorite-active { color: #ffcf35; }
+
+        /* Botão permanente para sair da tela de cinema */
+        .cinema-exit-btn {
+            display: none;
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 300;
+            padding: 11px 16px;
+            border: 1px solid rgba(212,175,55,.8);
+            border-radius: 10px;
+            background: rgba(7,10,19,.92);
+            color: #fcf6ba;
+            font-size: .92rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 3px 14px rgba(0,0,0,.45);
+        }
+        body.cinema-active .cinema-exit-btn { display: block; }
+        .cinema-exit-btn:hover,
+        .cinema-exit-btn:focus-visible {
+            background: #26334d;
+            outline: 2px solid var(--gold);
+            outline-offset: 2px;
+        }
+
         body.virtual-cursor-disabled #tvVirtualCursor { display: none !important; }
         @media (max-width: 520px) {
             .video-controls { bottom: 10px; gap: 7px; padding: 7px; }
@@ -558,6 +584,10 @@
     <div class="main-container">
         <!-- ÁREA DO PLAYER (SEM BOTÕES SOBREPOSTOS) -->
         <div class="player-area" id="playerArea">
+            <button class="cinema-exit-btn tv-focusable" id="btnExitCinema"
+                    onclick="toggleCinemaMode()" aria-label="Sair da tela de cinema">
+                ↩ Voltar
+            </button>
             <video id="videoPlayer" autoplay playsinline></video>
             
             <div class="channel-osd" id="channelOsd">

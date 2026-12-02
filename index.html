@@ -377,6 +377,26 @@
         }
         .btn-scroll-open { width: 31px; color: var(--gold); }
 
+        /* Controles de navegação/tela aparecem somente durante a interação */
+        .list-scroll-bar,
+        .cinema-exit-btn {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .22s ease, visibility .22s ease;
+        }
+        body.interface-controls-visible .list-scroll-bar,
+        body.interface-controls-visible .cinema-exit-btn {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+        body.cinema-active:not(.interface-controls-visible) .cinema-exit-btn {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
         /* LISTA DE CANAIS */
         .list-wrapper {
             flex: 1;
@@ -709,6 +729,18 @@
         let cursorIndex = 0;
         let osdTimer = null;
         let videoControlsTimer = null;
+        let interfaceControlsTimer = null;
+        const INTERFACE_HIDE_DELAY = 3500;
+
+        function showInterfaceControls() {
+            document.body.classList.add('interface-controls-visible');
+            clearTimeout(interfaceControlsTimer);
+            interfaceControlsTimer = setTimeout(() => {
+                document.body.classList.remove('interface-controls-visible');
+                hideVideoControls();
+            }, INTERFACE_HIDE_DELAY);
+        }
+
         let virtualCursorEnabled = readStorage('virtualCursorEnabled_v7', 'true') !== 'false';
         // ==================== CARREGAR LISTA M3U ====================
         async function loadM3U() {
@@ -971,6 +1003,7 @@
         }
 
         function showVideoControls() {
+            showInterfaceControls();
             const playerArea = document.getElementById('playerArea');
             if (!playerArea) return;
             playerArea.classList.add('video-controls-visible');
@@ -1193,10 +1226,14 @@
                     cursor.style.left = e.clientX + 'px';
                     cursor.style.top = e.clientY + 'px';
                 }
+                showInterfaceControls();
                 if (e.target.closest('#playerArea')) showVideoControls();
             }, { passive: true });
 
+            document.addEventListener('touchstart', showInterfaceControls, { passive: true });
+
             document.addEventListener('mousedown', () => {
+                showInterfaceControls();
                 document.getElementById('tvVirtualCursor').classList.add('clicking');
             });
             document.addEventListener('mouseup', () => {
@@ -1239,6 +1276,7 @@
                 const key = e.key;
                 const code = e.keyCode || e.which;
                 const active = document.activeElement;
+                showInterfaceControls();
                 const editingText = active && (
                     active.tagName === 'INPUT' && active.type !== 'button' ||
                     active.tagName === 'TEXTAREA'
@@ -1318,6 +1356,7 @@
             if (mousePointerSetting) mousePointerSetting.checked = mousePointerEnabled;
             setMousePointerEnabled(mousePointerEnabled);
             hideVideoControls();
+            document.body.classList.remove('interface-controls-visible');
             const savedUrl = readStorage('lastM3uUrl_v6');
             if (savedUrl) document.getElementById('m3uUrl').value = savedUrl;
 

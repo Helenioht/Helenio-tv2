@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helenio TV - WebTV Player Pro v7</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        :root {
+            --bg: #070a13;
+            --surface: #131a2c;
+            --surface-light: #1e2942;
+            --primary: #00d4ff;
+            --gold: #D4AF37;
+            --accent: #ff2d55;
+            --text: #f0f4ff;
+            --text-muted: #8e9bb4;
+            --hover: #223150;
+            --gold-gradient: linear-gradient(135deg, #bf953f 0%, #fcf6ba 25%, #b38728 50%, #fbf5b7 75%, #aa771c 100%);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            cursor: default;
+        }
+
+        body.pointer-hidden .player-area,
+        body.pointer-hidden .player-area video {
+            cursor: none !important;
+        }
+        body:not(.pointer-hidden) {
+            cursor: auto;
+        }
+        button, .btn-header, .btn-primary, .btn-scroll, .btn-mini, .tab,
+        .fav-icon, .channel-item, input[type="range"] { cursor: pointer; }
+        input[type="text"] { cursor: text; }
+
+        /* CABEÇALHO */
+        header {
+            background: var(--surface);
+            padding: 10px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #1e2942;
+            z-index: 100;
+            transition: all 0.3s ease;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        body.cinema-active header {
+            display: none;
+        }
+
+        .logo-area { display: flex; align-items: center; gap: 10px; }
+        
+        .helenio-brand {
+            font-size: 1.15rem;
+            font-weight: 800;
+            background: var(--gold-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 0.5px;
+            filter: drop-shadow(0px 1px 2px rgba(0, 0, 0, 0.8));
+            text-transform: uppercase;
+        }
+
+        .logo { font-size: 0.85rem; font-weight: 600; color: var(--primary); opacity: 0.85; }
+        .channel-count { background: var(--surface-light); padding: 2px 8px; border-radius: 20px; font-size: 0.75rem; color: var(--text-muted); }
+
+        .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .btn-header {
+            background: var(--surface-light);
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.06);
+            padding: 7px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn-header:hover { background: var(--hover); border-color: var(--gold); }
+        .btn-header.active-toggle { background: rgba(212, 175, 55, 0.2); border-color: var(--gold); color: #fcf6ba; }
+
+        /* CONTROLE DE VOLUME NO CABEÇALHO */
+        .volume-slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #070a13;
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid #1e2942;
+        }
+
+        .btn-mini {
+            background: transparent;
+            color: var(--text);
+            border: none;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px;
+        }
+
+        input[type="range"].vol-slider {
+            -webkit-appearance: none;
+            width: 78px;
+            height: 5px;
+            background: #2b3a5c;
+            border-radius: 4px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].vol-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--gold);
+            cursor: pointer;
+        }
+        .vol-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            min-width: 32px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ÁREA DO PLAYER LIMPA */
+        .player-area {
+            flex: 3;
+            background: #000;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            cursor: default;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            cursor: default;
+        }
+
+        /* BANNER INFORMATIVO DO CANAL ATUAL (OSD) */
+        /* Controles do vídeo: aparecem ao mover o mouse ou usar o controle remoto */
+        .video-controls {
+            position: absolute;
+            left: 50%;
+            bottom: 22px;
+            transform: translate(-50%, 14px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 9px 12px;
+            background: rgba(7, 10, 19, .88);
+            border: 1px solid rgba(212,175,55,.45);
+            border-radius: 14px;
+            z-index: 60;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .22s ease, transform .22s ease, visibility .22s;
+        }
+        .player-area.video-controls-visible .video-controls {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transform: translate(-50%, 0);
+        }
+        .video-control-btn {
+            min-width: 48px;
+            min-height: 42px;
+            padding: 8px 13px;
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 9px;
+            background: #1e2942;
+            color: #f0f4ff;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .video-control-btn:hover,
+        .video-control-btn:focus-visible {
+            background: rgba(212,175,55,.22);
+            border-color: var(--gold);
+            outline: 2px solid var(--gold);
+        }
+        .video-control-btn.favorite-active { color: #ffcf35; }
+        body.virtual-cursor-disabled #tvVirtualCursor { display: none !important; }
+        @media (max-width: 520px) {
+            .video-controls { bottom: 10px; gap: 7px; padding: 7px; }
+            .video-control-btn { min-width: 42px; min-height: 40px; padding: 7px 10px; }
+        }
+
+        .channel-osd {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(7, 10, 19, 0.85);
+            border-left: 4px solid var(--gold);
+            padding: 10px 16px;
+            border-radius: 6px;
+            backdrop-filter: blur(6px);
+            z-index: 45;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .channel-osd.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .channel-osd-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #fcf6ba;
+        }
+        .channel-osd-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* PAINEL LATERAL */
+        .sidebar {
+            width: 370px;
+            background: var(--surface);
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid #1e2942;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: default;
+        }
+
+        .sidebar.collapsed {
+            width: 0px;
+            min-width: 0;
+            border-left: none;
+            overflow: hidden;
+        }
+
+        .tabs { display: flex; background: #0d1322; padding: 4px; gap: 4px; }
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .tab.active { background: var(--surface-light); color: var(--primary); font-weight: 600; }
+
+        .controls { padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 10px 13px;
+            border-radius: 6px;
+            border: 1px solid #1e2942;
+            background: #070a13;
+            color: white;
+            font-size: 0.88rem;
+            outline: none;
+            cursor: text;
+        }
+        input[type="text"]:focus { border-color: var(--primary); }
+
+        .btn-primary {
+            width: 100%;
+            padding: 10px;
+            background: var(--primary);
+            color: #070a13;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-primary:hover { opacity: 0.9; }
+
+        /* CONTROLES DISCRETOS DE NAVEGAÇÃO DA LISTA */
+        .list-scroll-bar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            min-height: 30px;
+            padding: 2px 12px 4px;
+            background: transparent;
+            border: 0;
+            gap: 7px;
+        }
+        .list-scroll-label { display: none; }
+        .list-scroll-btns { display: flex; align-items: center; gap: 5px; }
+        .btn-scroll {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 27px;
+            height: 25px;
+            padding: 0;
+            background: rgba(255,255,255,0.045);
+            color: #aebbd0;
+            border: 1px solid rgba(255,255,255,0.09);
+            border-radius: 7px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            line-height: 1;
+            cursor: pointer;
+            transition: background .16s ease, color .16s ease, border-color .16s ease;
+        }
+        .btn-scroll:hover, .btn-scroll:focus-visible {
+            background: rgba(224,184,92,0.16);
+            color: var(--gold);
+            border-color: rgba(224,184,92,0.45);
+            outline: none;
+        }
+        .btn-scroll-open { width: 31px; color: var(--gold); }
+
+        /* LISTA DE CANAIS */
+        .list-wrapper {
+            flex: 1;
+            overflow-y: auto;
+            padding: 6px 0;
+            cursor: default;
+        }
+        .list-wrapper::-webkit-scrollbar { width: 8px; }
+        .list-wrapper::-webkit-scrollbar-track { background: var(--surface); }
+        .list-wrapper::-webkit-scrollbar-thumb { background: var(--surface-light); border-radius: 4px; }
+        .list-wrapper::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+        .channel-item {
+            padding: 11px 14px;
+            margin: 3px 10px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            cursor: pointer;
+            transition: all 0.15s;
+            border: 1px solid transparent;
+        }
+        .channel-item {
+            position: relative;
+            min-height: 58px;
+            cursor: pointer !important;
+            outline: 1px solid transparent;
+            outline-offset: -1px;
+        }
+        .channel-item:hover { background: #223150; }
+        .channel-item.active {
+            background: #162642;
+            border-left: 4px solid var(--gold);
+        }
+        /* Destaque do cursor de navegação: permanece visível mesmo sem mouse */
+        .channel-item.cursor-selected {
+            background: linear-gradient(90deg, rgba(212,175,55,.24), rgba(0,212,255,.09));
+            outline: 2px solid var(--gold);
+            box-shadow: 0 0 0 2px rgba(212,175,55,.16), inset 0 0 18px rgba(212,175,55,.08);
+            transform: translateX(-2px);
+        }
+        .channel-item.cursor-selected .channel-name {
+            color: #fff;
+            font-weight: 700;
+        }
+        .channel-item:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+        .channel-item .fav-icon { flex: 0 0 auto; }
+        button, input, .tab { -webkit-tap-highlight-color: transparent; }
+
+        .channel-logo {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            border-radius: 4px;
+            background: #070a13;
+            padding: 2px;
+        }
+
+        .channel-name { flex: 1; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .fav-icon {
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            font-size: 1.1rem;
+        }
+        .fav-icon.active { color: #ffbc00; }
+
+        /* TELA DE ERRO */
+        .error-overlay {
+            position: absolute;
+            background: rgba(7, 10, 19, 0.96);
+            padding: 26px;
+            border-radius: 8px;
+            text-align: center;
+            max-width: 85%;
+            width: 380px;
+            border: 1px solid rgba(255, 45, 85, 0.4);
+            display: none;
+            z-index: 200;
+        }
+
+        /* MODAL */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background: var(--surface);
+            padding: 24px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 440px;
+            border: 1px solid #1e2942;
+        }
+        .modal-content h2 { margin-bottom: 14px; font-size: 1.25rem; color: #fcf6ba; }
+
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #1e2942;
+            font-size: 0.9rem;
+        }
+
+
+        /* Cursor virtual dourado e foco espacial no padrão Links Preferidos */
+        #tvVirtualCursor {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            width: 38px;
+            height: 46px;
+            z-index: 99999;
+            pointer-events: none;
+            transform: translate(-3px, -3px);
+            filter: drop-shadow(0 3px 7px rgba(0,0,0,.9));
+            transition: left .16s ease-out, top .16s ease-out, transform .1s ease;
+            display: block;
+        }
+        #tvVirtualCursor.clicking { transform: translate(-3px,-3px) scale(.82); }
+        .tv-focusable.tv-focused,
+        .channel-item.tv-focused {
+            outline: 3px solid #FFD700 !important;
+            outline-offset: 3px !important;
+            box-shadow: 0 0 22px rgba(255,215,0,.65) !important;
+            position: relative;
+            z-index: 2;
+        }
+        .channel-item.tv-focused {
+            background: linear-gradient(90deg, rgba(212,175,55,.32), rgba(0,212,255,.12)) !important;
+            transform: translateX(-2px);
+        }
+        .channel-item.tv-focused .channel-name { color: #fff; font-weight: 800; }
+        .tv-focusable:focus, .channel-item:focus { outline: none; }
+        .channel-item { scroll-margin: 12px; }
+
+        /* Layout responsivo */
+        @media (max-width: 900px) {
+            header { padding: 9px 12px; }
+            .sidebar { width: 320px; }
+            .btn-header { padding: 7px 9px; }
+        }
+        @media (max-width: 768px) {
+            body { height: 100dvh; min-height: 100%; overflow: auto; }
+            header { position: relative; padding: 10px 12px; gap: 9px; }
+            .logo-area { width: 100%; justify-content: space-between; }
+            .header-actions { width: 100%; justify-content: space-between; gap: 6px; }
+            .btn-header { flex: 1 1 auto; justify-content: center; font-size: .78rem; padding: 8px 6px; }
+            .volume-slider-wrap { flex: 1 1 100%; justify-content: center; }
+            input[type="range"].vol-slider { width: min(45vw, 150px); }
+            .main-container { flex: none; min-height: 0; flex-direction: column; overflow: visible; }
+            .player-area { flex: none; width: 100%; height: min(52vw, 320px); min-height: 210px; }
+            .sidebar { width: 100%; height: 48vh; min-height: 300px; border-left: none; border-top: 1px solid #1e2942; }
+            .sidebar.collapsed { width: 100%; height: 0; min-height: 0; }
+            .controls { padding: 10px 12px; }
+            .list-scroll-bar { min-height: 28px; padding: 1px 10px 3px; }
+            .btn-scroll { width: 27px; height: 25px; }
+            .channel-item { min-height: 54px; }
+        }
+        @media (max-width: 420px) {
+            .helenio-brand { font-size: 1rem; }
+            .logo { font-size: .75rem; }
+            .channel-count { font-size: .68rem; }
+            .btn-header { font-size: .72rem; }
+            .list-scroll-bar { justify-content: flex-end; }
+        }
+    </style>
+</head>
+<body>
+    <div id="tvVirtualCursor" aria-hidden="true">
+        <svg viewBox="0 0 40 48" width="38" height="46">
+            <path d="M4 3 L4 37 L13 28 L20 44 L27 41 L20 25 L33 25 Z"
+                  fill="#FFD700" stroke="#171321" stroke-width="2.5"
+                  stroke-linejoin="round"/>
+            <path d="M8 9 L8 30 L14 23 L21 39 L23 38 L16 22 L27 22 Z"
+                  fill="#FFF4B0" opacity=".85"/>
+        </svg>
+    </div>
+
+    <header>
+        <div class="logo-area">
+            <div class="helenio-brand">Helenio TV</div>
+            <div class="logo">Pro v7</div>
+            <div class="channel-count" id="countBadge">0 canais</div>
+        </div>
+        <div class="header-actions">
+            <button class="btn-header tv-focusable" id="btnCinemaHeader" onclick="toggleCinemaMode()" title="Expandir Tela de Cinema (M)">🎬 Tela Cinema</button>
+            <button class="btn-header tv-focusable" onclick="toggleFullscreen()" title="Tela Cheia (F)">⛶</button>
+            <button class="btn-header tv-focusable" onclick="showSettings()" title="Opções">⚙️</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- ÁREA DO PLAYER (SEM BOTÕES SOBREPOSTOS) -->
+        <div class="player-area" id="playerArea">
+            <video id="videoPlayer" autoplay playsinline></video>
+            
+            <div class="channel-osd" id="channelOsd">
+                <div class="channel-osd-title" id="osdTitle">Aguardando canal...</div>
+                <div class="channel-osd-sub" id="osdSub">Helenio TV Pro</div>
+            </div>
+
+            <div class="video-controls" id="videoControls" aria-label="Controles do canal">
+                <button class="video-control-btn tv-focusable" id="btnPreviousChannel"
+                        onclick="changeVideoChannel(-1)" title="Canal anterior" aria-label="Canal anterior">⏮</button>
+                <button class="video-control-btn tv-focusable" id="btnVideoFavorite"
+                        onclick="toggleCurrentFavorite()" title="Salvar nos favoritos" aria-label="Salvar nos favoritos">☆ Favorito</button>
+                <button class="video-control-btn tv-focusable" id="btnNextChannel"
+                        onclick="changeVideoChannel(1)" title="Próximo canal" aria-label="Próximo canal">⏭</button>
+            </div>
+
+            <div id="errorOverlay" class="error-overlay">
+                <h3 style="color:var(--accent); margin-bottom: 8px;">Falha na reprodução</h3>
+                <p id="errorMessage" style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;"></p>
+                <button class="btn-primary tv-focusable" onclick="retryPlay()">Tentar Novamente</button>
+            </div>
+        </div>
+
+        <!-- PAINEL LATERAL -->
+        <div class="sidebar" id="sidebar">
+            <div class="tabs">
+                <div class="tab active tv-focusable" onclick="switchTab(0)" id="tab0">Todos Canais</div>
+                <div class="tab tv-focusable" onclick="switchTab(1)" id="tab1">Meus Favoritos</div>
+            </div>
+
+            <div class="controls">
+                <input type="text" id="m3uUrl" class="tv-focusable" placeholder="URL da lista M3U" value="https://iptv-org.github.io/iptv/countries/br.m3u">
+                <button class="btn-primary tv-focusable" onclick="loadM3U()">🔄 Carregar Lista</button>
+                <input type="text" id="searchInput" class="tv-focusable" placeholder="🔍 Filtrar por nome..." oninput="filterChannels()">
+            </div>
+
+            <!-- CONTROLES COMPACTOS: A LISTA TAMBÉM ROLA PELO MOUSE/TOQUE -->
+            <div class="list-scroll-bar" aria-label="Navegação dos canais">
+                <div class="list-scroll-btns">
+                    <button class="btn-scroll tv-focusable" onclick="scrollChannelList(-1)" title="Subir na lista" aria-label="Subir na lista">⌃</button>
+                    <button class="btn-scroll tv-focusable" onclick="scrollChannelList(1)" title="Descer na lista" aria-label="Descer na lista">⌄</button>
+                    <button class="btn-scroll btn-scroll-open tv-focusable" onclick="selectCursorChannel()" title="Abrir canal destacado" aria-label="Abrir canal destacado">▶</button>
+                </div>
+            </div>
+
+            <div class="list-wrapper" id="listWrapper">
+                <ul id="channelList"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIGURAÇÕES -->
+    <div id="settingsModal" class="modal" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h2>Configurações & Controles</h2>
+
+            <div class="setting-row">
+                <span>Ponteiro do mouse visível na tela do player</span>
+                <input type="checkbox" id="chkPointerEnabled" checked onchange="setMousePointerEnabled(this.checked)" style="width:18px; height:18px; accent-color:var(--gold);">
+            </div>
+            <div class="setting-row">
+                <span>Cursor dourado virtual ativado</span>
+                <input type="checkbox" id="chkVirtualCursor" checked onchange="setVirtualCursorEnabled(this.checked)" style="width:18px; height:18px; accent-color:var(--gold);">
+            </div>
+            
+            <p style="font-size:0.85rem; color:var(--text-muted); margin: 14px 0; line-height: 1.5;">
+                <strong>Controles e navegação:</strong><br>
+                • <b>Mouse</b>: cursor sempre visível; clique para selecionar campos e canais<br>
+                • <b>Setas ↑ / ↓</b>: navegar pela lista de canais<br>
+                • <b>Enter / Clique</b>: selecionar o canal destacado<br>
+                • <b>Setas ← / → no vídeo</b>: canal anterior / próximo canal<br>
+                • <b>Botão Favorito</b>: salvar ou retirar o canal atual dos favoritos<br>
+                • Os controles do vídeo somem após alguns segundos e reaparecem ao mover o mouse ou usar o controle remoto<br>
+                • <b>Tab / Shift + Tab</b>: avançar ou voltar entre campos e botões<br>
+                • <b>M</b>: Alternar Tela de Cinema | <b>F</b>: Tela Cheia
+            </p>
+
+            <button class="btn-primary tv-focusable" style="background:#475569; color:white;" onclick="closeModal()">Fechar Janela</button>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('videoPlayer');
+        const channelListEl = document.getElementById('channelList');
+        const errorOverlay = document.getElementById('errorOverlay');
+        const errorMsg = document.getElementById('errorMessage');
+        const countBadge = document.getElementById('countBadge');
+
+        function readStorage(key, fallback = null) {
+            try {
+                const value = localStorage.getItem(key);
+                return value !== null ? value : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        function writeStorage(key, value) {
+            try {
+                localStorage.setItem(key, value);
+            } catch (e) {}
+        }
+
+        function loadFavorites() {
+            try {
+                const parsed = JSON.parse(readStorage('favorites_v6', '[]'));
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+        
+        let hls = null;
+        let channels = [];
+        let displayedList = [];
+        let favorites = loadFavorites();
+        let currentChannel = null;
+        let currentTab = 0;
+        let cursorIndex = 0;
+        let osdTimer = null;
+        let videoControlsTimer = null;
+        let virtualCursorEnabled = readStorage('virtualCursorEnabled_v7', 'true') !== 'false';
+        // ==================== CARREGAR LISTA M3U ====================
+        async function loadM3U() {
+            const urlInput = document.getElementById('m3uUrl');
+            const url = urlInput ? urlInput.value.trim() : '';
+            if (!url) return alert("Insira uma URL válida!");
+
+            writeStorage('lastM3uUrl_v6', url);
+            channelListEl.innerHTML = '<li style="padding:30px; text-align:center; color:var(--text-muted);">Carregando lista de canais...</li>';
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Servidor não respondeu.");
+                const text = await response.text();
+                parseM3U(text);
+            } catch (err) {
+                channelListEl.innerHTML = '<li style="padding:30px; color:var(--accent); text-align:center; font-size:0.9rem;">Falha na conexão externa.<br>Verifique o link ou CORS.</li>';
+            }
+        }
+
+        function parseM3U(data) {
+            channels = [];
+            const lines = String(data || '').split('\n');
+            let current = null;
+
+            for (let line of lines) {
+                line = line.trim();
+                if (line.startsWith('#EXTINF:')) {
+                    const name = line.split(',').pop().trim();
+                    const logoMatch = line.match(/tvg-logo="([^"]+)"/i);
+                    current = {
+                        name: name || "Canal sem Identificação",
+                        logo: logoMatch ? logoMatch[1] : "",
+                        url: ""
+                    };
+                } else if (line.startsWith('http') && current) {
+                    current.url = line;
+                    channels.push(current);
+                    current = null;
+                }
+            }
+
+            countBadge.textContent = `${channels.length} canais`;
+
+            if (channels.length === 0) {
+                channelListEl.innerHTML = '<li style="padding:30px; text-align:center; color:#ffcc00;">Nenhum fluxo encontrado.</li>';
+                return;
+            }
+
+            switchTab(0);
+            showChannelOSD(`${channels.length} canais prontos`);
+        }
+
+        let renderVersion = 0;
+
+        function renderChannels(list) {
+            displayedList = list;
+            cursorIndex = Math.min(cursorIndex, Math.max(0, list.length - 1));
+            const version = ++renderVersion;
+            channelListEl.innerHTML = '';
+
+            if (list.length === 0) {
+                channelListEl.innerHTML = '<li style="padding:20px;text-align:center;color:var(--text-muted);font-size:.9rem;">Nenhum canal encontrado.</li>';
+                return;
+            }
+
+            const batchSize = 150;
+            const renderBatch = (start) => {
+                if (version !== renderVersion) return;
+                const end = Math.min(start + batchSize, list.length);
+                const fragment = document.createDocumentFragment();
+
+                for (let i = start; i < end; i++) {
+                    const ch = list[i];
+                    const isFav = favorites.some(f => f.url === ch.url);
+                    const li = document.createElement('li');
+                    li.className = 'channel-item tv-focusable';
+                    li.dataset.index = String(i);
+                    li.tabIndex = 0;
+                    li.setAttribute('role', 'button');
+                    li.setAttribute('aria-label', `Reproduzir ${ch.name}`);
+
+                    if (currentChannel && currentChannel.url === ch.url) li.classList.add('active');
+                    if (i === cursorIndex) li.classList.add('cursor-selected');
+
+                    if (ch.logo) {
+                        const img = document.createElement('img');
+                        img.className = 'channel-logo';
+                        img.alt = '';
+                        img.loading = 'lazy';
+                        img.referrerPolicy = 'no-referrer';
+                        img.src = ch.logo;
+                        img.onerror = () => img.remove();
+                        li.appendChild(img);
+                    }
+
+                    const name = document.createElement('div');
+                    name.className = 'channel-name';
+                    name.textContent = ch.name || 'Canal sem identificação';
+                    li.appendChild(name);
+
+                    const fav = document.createElement('span');
+                    fav.className = `fav-icon ${isFav ? 'active' : ''}`;
+                    fav.textContent = '★';
+                    fav.setAttribute('aria-label', isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+                    li.appendChild(fav);
+
+                    li.addEventListener('focus', () => setTvFocus(li));
+                    li.onclick = (e) => {
+                        if (e.target.classList.contains('fav-icon')) {
+                            e.stopPropagation();
+                            toggleFavorite(ch);
+                        } else {
+                            cursorIndex = i;
+                            playChannel(ch);
+                            updateActiveHighlight();
+                        }
+                    };
+                    li.onkeydown = (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            cursorIndex = i;
+                            playChannel(ch);
+                            updateActiveHighlight();
+                        }
+                    };
+                    fragment.appendChild(li);
+                }
+
+                channelListEl.appendChild(fragment);
+                if (end < list.length) setTimeout(() => renderBatch(end), 5);
+            };
+
+            renderBatch(0);
+        }
+
+        function updateActiveHighlight() {
+            document.querySelectorAll('.channel-item').forEach((el) => {
+                const idx = Number(el.dataset.index);
+                const channel = displayedList[idx];
+                el.classList.toggle('active', Boolean(channel && currentChannel && channel.url === currentChannel.url));
+                el.classList.toggle('cursor-selected', idx === cursorIndex);
+                el.setAttribute('aria-selected', idx === cursorIndex ? 'true' : 'false');
+            });
+        }
+
+        function filterChannels() {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            const sourceList = (currentTab === 1) ? favorites : channels;
+            const filtered = sourceList.filter(ch => ch.name.toLowerCase().includes(term));
+            renderChannels(filtered);
+        }
+
+        function playChannel(ch) {
+            if (!ch || !ch.url) return;
+            currentChannel = ch;
+            errorOverlay.style.display = 'none';
+            showChannelOSD(ch.name);
+            updateActiveHighlight();
+            updateVideoFavoriteButton();
+
+            if (hls) {
+                hls.destroy();
+                hls = null;
+            }
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+
+            if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+                hls = new Hls({
+                    lowLatencyMode: true,
+                    maxBufferLength: 10,
+                    enableWorker: true,
+                    maxBackBufferLength: 0
+                });
+                hls.loadSource(ch.url);
+                hls.attachMedia(video);
+
+                hls.on(Hls.Events.MANIFEST_PARSED, function () {
+                    const playPromise = video.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(() => {});
+                    }
+                });
+
+                hls.on(Hls.Events.ERROR, function (event, data) {
+                    if (data && data.fatal) {
+                        switch (data.type) {
+                            case Hls.ErrorTypes.NETWORK_ERROR:
+                                hls.startLoad();
+                                break;
+                            case Hls.ErrorTypes.MEDIA_ERROR:
+                                hls.recoverMediaError();
+                                break;
+                            default:
+                                showPlaybackError("Sinal indisponível ou bloqueado pelo servidor de origem.");
+                                break;
+                        }
+                    }
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = ch.url;
+                const playPromise = video.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(() => {});
+                }
+            } else {
+                video.src = ch.url;
+                const playPromise = video.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(() => showPlaybackError("Formato de vídeo não suportado neste aparelho."));
+                }
+            }
+        }
+
+        function getCurrentChannelIndex() {
+            if (!currentChannel) return -1;
+            return channels.findIndex(ch => ch.url === currentChannel.url);
+        }
+
+        function changeVideoChannel(step) {
+            if (!channels.length) return;
+            const currentIndex = getCurrentChannelIndex();
+            const nextIndex = currentIndex < 0
+                ? (step > 0 ? 0 : channels.length - 1)
+                : (currentIndex + step + channels.length) % channels.length;
+            const nextChannel = channels[nextIndex];
+            const visibleIndex = displayedList.findIndex(ch => ch.url === nextChannel.url);
+            if (visibleIndex >= 0) cursorIndex = visibleIndex;
+            playChannel(nextChannel);
+            updateActiveHighlight();
+            showVideoControls();
+        }
+
+        function toggleCurrentFavorite() {
+            if (!currentChannel) {
+                showChannelOSD('Selecione um canal primeiro');
+                showVideoControls();
+                return;
+            }
+            toggleFavorite(currentChannel);
+            updateVideoFavoriteButton();
+            showVideoControls();
+            showChannelOSD(
+                favorites.some(ch => ch.url === currentChannel.url)
+                    ? 'Adicionado aos favoritos'
+                    : 'Removido dos favoritos'
+            );
+        }
+
+        function updateVideoFavoriteButton() {
+            const button = document.getElementById('btnVideoFavorite');
+            if (!button) return;
+            const saved = Boolean(currentChannel && favorites.some(ch => ch.url === currentChannel.url));
+            button.textContent = saved ? '★ Favorito' : '☆ Favorito';
+            button.classList.toggle('favorite-active', saved);
+            button.title = saved ? 'Remover dos favoritos' : 'Salvar nos favoritos';
+            button.setAttribute('aria-label', button.title);
+        }
+
+        function showVideoControls() {
+            const playerArea = document.getElementById('playerArea');
+            if (!playerArea) return;
+            playerArea.classList.add('video-controls-visible');
+            clearTimeout(videoControlsTimer);
+            videoControlsTimer = setTimeout(() => {
+                playerArea.classList.remove('video-controls-visible');
+            }, 3500);
+        }
+
+        function hideVideoControls() {
+            clearTimeout(videoControlsTimer);
+            const playerArea = document.getElementById('playerArea');
+            if (playerArea) playerArea.classList.remove('video-controls-visible');
+        }
+
+        function setMousePointerEnabled(enabled) {
+            document.body.classList.toggle('pointer-hidden', !enabled);
+            writeStorage('mousePointerEnabled_v7', String(Boolean(enabled)));
+        }
+
+        function setVirtualCursorEnabled(enabled) {
+            virtualCursorEnabled = Boolean(enabled);
+            writeStorage('virtualCursorEnabled_v7', String(virtualCursorEnabled));
+            document.body.classList.toggle('virtual-cursor-disabled', !virtualCursorEnabled);
+            const cursor = document.getElementById('tvVirtualCursor');
+            if (cursor) cursor.style.display = virtualCursorEnabled ? 'block' : 'none';
+        }
+
+        function scrollChannelList(step) {
+            if (displayedList.length === 0) return;
+            cursorIndex = (cursorIndex + step + displayedList.length) % displayedList.length;
+            updateActiveHighlight();
+            scrollToCursor();
+        }
+
+        function scrollToCursor() {
+            const items = document.querySelectorAll('.channel-item');
+            if (items[cursorIndex]) {
+                items[cursorIndex].classList.add('cursor-selected');
+                items[cursorIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+        
+        function selectCursorChannel() {
+            if (displayedList[cursorIndex]) {
+                playChannel(displayedList[cursorIndex]);
+            }
+        }
+
+        function showChannelOSD(name) {
+            const osd = document.getElementById('channelOsd');
+            if (!osd) return;
+            const idx = displayedList.findIndex(c => c.name === name);
+            document.getElementById('osdTitle').textContent = name;
+            document.getElementById('osdSub').textContent = idx >= 0 ? `Canal ${idx + 1} de ${displayedList.length}` : 'Helenio TV Pro';
+            
+            osd.classList.add('visible');
+            clearTimeout(osdTimer);
+            osdTimer = setTimeout(() => osd.classList.remove('visible'), 3500);
+        }
+
+        function toggleCinemaMode() {
+            const sidebar = document.getElementById('sidebar');
+            const isCinema = !sidebar.classList.contains('collapsed');
+            
+            sidebar.classList.toggle('collapsed', isCinema);
+            document.body.classList.toggle('cinema-active', isCinema);
+            const btnCinema = document.getElementById('btnCinemaHeader');
+            if (btnCinema) btnCinema.classList.toggle('active-toggle', isCinema);
+            
+            if (hls) setTimeout(() => hls.recoverMediaError(), 100);
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                }
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function showPlaybackError(msg) {
+            errorMsg.textContent = msg;
+            errorOverlay.style.display = 'block';
+        }
+
+        function retryPlay() {
+            if (currentChannel) playChannel(currentChannel);
+        }
+
+        function toggleFavorite(ch) {
+            const index = favorites.findIndex(f => f.url === ch.url);
+            if (index >= 0) favorites.splice(index, 1);
+            else favorites.push(ch);
+            
+            writeStorage('favorites_v6', JSON.stringify(favorites));
+            if (currentTab === 1) renderChannels(favorites);
+            else filterChannels();
+            updateVideoFavoriteButton();
+        }
+
+        function switchTab(tabIndex) {
+            currentTab = tabIndex;
+            document.getElementById('tab0').classList.toggle('active', tabIndex === 0);
+            document.getElementById('tab1').classList.toggle('active', tabIndex === 1);
+            document.getElementById('searchInput').value = '';
+            
+            if (tabIndex === 1) {
+                countBadge.textContent = `${favorites.length} salvos`;
+                renderChannels(favorites);
+            } else {
+                countBadge.textContent = `${channels.length} canais`;
+                renderChannels(channels);
+            }
+        }
+
+        function showSettings() {
+            document.getElementById('settingsModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('settingsModal').style.display = 'none';
+        }
+
+
+        // =========================================================
+        // CURSOR VIRTUAL + NAVEGAÇÃO ESPACIAL (estilo Links Preferidos)
+        // =========================================================
+        let currentFocusedElement = null;
+        let virtualCursorReady = false;
+
+        function moveVirtualCursorToElement(el) {
+            if (!el) return;
+            const cursor = document.getElementById('tvVirtualCursor');
+            if (!virtualCursorEnabled || !cursor) return;
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const x = Math.min(window.innerWidth - 22, Math.max(4, rect.left + rect.width * 0.55));
+            const y = Math.min(window.innerHeight - 26, Math.max(4, rect.top + rect.height * 0.55));
+            cursor.style.left = x + 'px';
+            cursor.style.top = y + 'px';
+        }
+
+        function setTvFocus(el) {
+            if (!el || !document.body.contains(el)) return;
+            if (currentFocusedElement && currentFocusedElement !== el) {
+                currentFocusedElement.classList.remove('tv-focused');
+            }
+            currentFocusedElement = el;
+            el.classList.add('tv-focused');
+            try { el.focus({ preventScroll: true }); } catch (_) { el.focus(); }
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+            if (virtualCursorEnabled) {
+                moveVirtualCursorToElement(el);
+                requestAnimationFrame(() => moveVirtualCursorToElement(el));
+                setTimeout(() => moveVirtualCursorToElement(el), 180);
+            }
+        }
+
+        function getVisibleFocusables() {
+            return Array.from(document.querySelectorAll('.tv-focusable'))
+                .filter(el => {
+                    if (el.disabled) return false;
+                    const style = getComputedStyle(el);
+                    const rect = el.getBoundingClientRect();
+                    return style.display !== 'none' && style.visibility !== 'hidden'
+                        && rect.width > 0 && rect.height > 0;
+                });
+        }
+
+        function findNextElementInDirection(current, direction) {
+            const candidates = getVisibleFocusables().filter(el => el !== current);
+            if (!current || !candidates.length) return null;
+            const a = current.getBoundingClientRect();
+            const ax = a.left + a.width / 2;
+            const ay = a.top + a.height / 2;
+            let best = null, bestScore = Infinity;
+
+            for (const el of candidates) {
+                const b = el.getBoundingClientRect();
+                const bx = b.left + b.width / 2;
+                const by = b.top + b.height / 2;
+                const dx = bx - ax, dy = by - ay;
+                let valid = false, primary = 0, secondary = 0;
+
+                if (direction === 'RIGHT' && dx > 8) {
+                    valid = true; primary = dx; secondary = Math.abs(dy) * 2.5;
+                } else if (direction === 'LEFT' && dx < -8) {
+                    valid = true; primary = Math.abs(dx); secondary = Math.abs(dy) * 2.5;
+                } else if (direction === 'DOWN' && dy > 8) {
+                    valid = true; primary = dy; secondary = Math.abs(dx) * 1.8;
+                } else if (direction === 'UP' && dy < -8) {
+                    valid = true; primary = Math.abs(dy); secondary = Math.abs(dx) * 1.8;
+                }
+
+                if (valid && primary + secondary < bestScore) {
+                    bestScore = primary + secondary;
+                    best = el;
+                }
+            }
+            return best;
+        }
+
+        function scrollChannelPanel(direction) {
+            const wrapper = document.getElementById('listWrapper');
+            if (!wrapper) return;
+            const amount = Math.max(180, wrapper.clientHeight * 0.68);
+            wrapper.scrollBy({ top: direction === 'down' ? amount : -amount, behavior: 'smooth' });
+        }
+
+        function setupTvCursorNavigation() {
+            if (virtualCursorReady) return;
+            virtualCursorReady = true;
+
+            document.addEventListener('mousemove', e => {
+                const cursor = document.getElementById('tvVirtualCursor');
+                if (virtualCursorEnabled && cursor) {
+                    cursor.style.left = e.clientX + 'px';
+                    cursor.style.top = e.clientY + 'px';
+                }
+                if (e.target.closest('#playerArea')) showVideoControls();
+            }, { passive: true });
+
+            document.addEventListener('mousedown', () => {
+                document.getElementById('tvVirtualCursor').classList.add('clicking');
+            });
+            document.addEventListener('mouseup', () => {
+                document.getElementById('tvVirtualCursor').classList.remove('clicking');
+            });
+
+            document.addEventListener('click', e => {
+                const target = e.target.closest('.tv-focusable');
+                if (target) setTvFocus(target);
+            }, true);
+
+            window.addEventListener('scroll', () => {
+                if (currentFocusedElement) moveVirtualCursorToElement(currentFocusedElement);
+            }, { passive: true });
+
+            const playerArea = document.getElementById('playerArea');
+            if (playerArea) {
+                playerArea.addEventListener('mouseenter', showVideoControls);
+                playerArea.addEventListener('mousemove', showVideoControls, { passive: true });
+                playerArea.addEventListener('mouseleave', hideVideoControls);
+                playerArea.addEventListener('touchstart', showVideoControls, { passive: true });
+            }
+
+            const wrapper = document.getElementById('listWrapper');
+            if (wrapper) {
+                wrapper.addEventListener('scroll', () => {
+                    if (currentFocusedElement && wrapper.contains(currentFocusedElement)) {
+                        moveVirtualCursorToElement(currentFocusedElement);
+                    }
+                }, { passive: true });
+
+                // A roda do mouse sempre rola a lista de canais, sem afetar o player.
+                wrapper.addEventListener('wheel', e => {
+                    wrapper.scrollTop += e.deltaY;
+                    e.preventDefault();
+                }, { passive: false });
+            }
+
+            document.addEventListener('keydown', e => {
+                const key = e.key;
+                const code = e.keyCode || e.which;
+                const active = document.activeElement;
+                const editingText = active && (
+                    active.tagName === 'INPUT' && active.type !== 'button' ||
+                    active.tagName === 'TEXTAREA'
+                );
+
+                // Qualquer tecla física do controle remoto reexibe os comandos do vídeo.
+                if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' ','Select',
+                     'PageUp','PageDown'].includes(key) || [19,20,21,22,23,66,92,93].includes(code)) {
+                    showVideoControls();
+                }
+
+                // Setas horizontais enquanto o foco está no player trocam de canal.
+                const inPlayer = active && active.closest && active.closest('#playerArea');
+                if (!editingText && inPlayer && (key === 'ArrowLeft' || key === 'ArrowRight' ||
+                    key === 'Left' || key === 'Right' || code === 21 || code === 22)) {
+                    e.preventDefault();
+                    changeVideoChannel((key === 'ArrowLeft' || key === 'Left' || code === 21) ? -1 : 1);
+                    return;
+                }
+                // Não sequestrar as setas horizontais enquanto o usuário digita.
+                if (editingText && (key === 'ArrowLeft' || key === 'ArrowRight')) return;
+
+                let direction = null;
+                if (key === 'ArrowRight' || key === 'Right' || code === 22) direction = 'RIGHT';
+                else if (key === 'ArrowLeft' || key === 'Left' || code === 21) direction = 'LEFT';
+                else if (key === 'ArrowDown' || key === 'Down' || code === 20) direction = 'DOWN';
+                else if (key === 'ArrowUp' || key === 'Up' || code === 19) direction = 'UP';
+
+                if (direction) {
+                    e.preventDefault();
+                    const current = currentFocusedElement && document.body.contains(currentFocusedElement)
+                        ? currentFocusedElement : active;
+                    const next = findNextElementInDirection(current, direction);
+                    if (next) {
+                        setTvFocus(next);
+                    } else if (direction === 'DOWN' || direction === 'UP') {
+                        // Quando o foco está na lista, rola um bloco e mantém o foco na seleção.
+                        if (current && current.closest('#listWrapper')) {
+                            scrollChannelPanel(direction === 'DOWN' ? 'down' : 'up');
+                        } else {
+                            window.scrollBy({ top: direction === 'DOWN' ? window.innerHeight * .6 : -window.innerHeight * .6, behavior: 'smooth' });
+                        }
+                    }
+                    return;
+                }
+
+                if (key === 'PageDown' || code === 93) {
+                    e.preventDefault(); scrollChannelPanel('down'); return;
+                }
+                if (key === 'PageUp' || code === 92) {
+                    e.preventDefault(); scrollChannelPanel('up'); return;
+                }
+
+                if (key === 'Enter' || key === ' ' || key === 'Select' || code === 23 || code === 66) {
+                    if (currentFocusedElement) {
+                        e.preventDefault();
+                        const cursor = document.getElementById('tvVirtualCursor');
+                        cursor.classList.add('clicking');
+                        setTimeout(() => cursor.classList.remove('clicking'), 140);
+                        currentFocusedElement.click();
+                    }
+                }
+            }, true);
+
+            const first = getVisibleFocusables()[0];
+            if (first) setTvFocus(first);
+        }
+
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupTvCursorNavigation();
+            setVirtualCursorEnabled(virtualCursorEnabled);
+            const cursorSetting = document.getElementById('chkVirtualCursor');
+            if (cursorSetting) cursorSetting.checked = virtualCursorEnabled;
+            const mousePointerEnabled = readStorage('mousePointerEnabled_v7', 'true') !== 'false';
+            const mousePointerSetting = document.getElementById('chkPointerEnabled');
+            if (mousePointerSetting) mousePointerSetting.checked = mousePointerEnabled;
+            setMousePointerEnabled(mousePointerEnabled);
+            hideVideoControls();
+            const savedUrl = readStorage('lastM3uUrl_v6');
+            if (savedUrl) document.getElementById('m3uUrl').value = savedUrl;
+
+            setTimeout(loadM3U, 300);
+
+            document.addEventListener('keydown', e => {
+                if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' ','Select',
+                     'PageUp','PageDown'].includes(e.key)) showVideoControls();
+                if (e.key === 'Escape') { closeModal(); return; }
+                if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+                if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFullscreen(); }
+                if (e.key.toLowerCase() === 'm') { e.preventDefault(); toggleCinemaMode(); }
+                const focused = document.activeElement;
+                const isFormField = focused && ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName);
+                const isButton = focused && focused.tagName === 'BUTTON';
+                if (e.key === 'ArrowUp' && !isFormField && !isButton) {
+                    e.preventDefault(); scrollChannelList(-1);
+                }
+                if (e.key === 'ArrowDown' && !isFormField && !isButton) {
+                    e.preventDefault(); scrollChannelList(1);
+                }
+                if (e.key === 'Enter' && focused === document.body) {
+                    e.preventDefault(); selectCursorChannel();
+                }
+            });
+
+            video.addEventListener('dblclick', toggleFullscreen);
+        });
+    </script>
+</body>
+</html>

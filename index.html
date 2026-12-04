@@ -639,7 +639,7 @@
             </div>
 
             <div class="controls">
-                <input type="text" id="m3uUrl" class="tv-focusable" placeholder="URL da lista M3U" value="https://iptv-org.github.io/iptv/countries/br.m3u">
+                <input type="text" id="m3uUrl" class="tv-focusable" placeholder="URL da lista M3U (opcional)">
                 <button class="btn-primary tv-focusable" onclick="loadM3U()">🔄 Carregar Lista</button>
                 <input type="text" id="searchInput" class="tv-focusable" placeholder="🔍 Filtrar por nome..." oninput="filterChannels()">
             </div>
@@ -696,6 +696,25 @@
         const errorMsg = document.getElementById('errorMessage');
         const countBadge = document.getElementById('countBadge');
 
+        // Lista padrão embutida no aplicativo; outra lista só é carregada se fornecida.
+        const DEFAULT_M3U_CHANNELS = [
+            {
+                name: "Canal Padrão 01 - Demonstração HLS",
+                logo: "",
+                url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+            },
+            {
+                name: "Canal Padrão 02 - Big Buck Bunny",
+                logo: "",
+                url: "https://test-streams.mux.dev/pts_shift/master.m3u8"
+            },
+            {
+                name: "Canal Padrão 03 - Tears of Steel",
+                logo: "",
+                url: "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8"
+            }
+        ];
+
         function readStorage(key, fallback = null) {
             try {
                 const value = localStorage.getItem(key);
@@ -708,6 +727,12 @@
         function writeStorage(key, value) {
             try {
                 localStorage.setItem(key, value);
+            } catch (e) {}
+        }
+
+        function removeStorage(key) {
+            try {
+                localStorage.removeItem(key);
             } catch (e) {}
         }
 
@@ -742,17 +767,43 @@
         }
 
         let virtualCursorEnabled = readStorage('virtualCursorEnabled_v7', 'true') !== 'false';
-        // ==================== CARREGAR LISTA M3U ====================
-        async function loadM3U() {
-            const urlInput = document.getElementById('m3uUrl');
-            const url = urlInput ? urlInput.value.trim() : '';
-            if (!url) return alert("Insira uma URL válida!");
 
-            writeStorage('lastM3uUrl_v6', url);
+        function applyChannelsList(list, labelText = null) {
+            channels = Array.isArray(list) ? list.map(ch => ({
+                name: ch.name || "Canal sem Identificação",
+                logo: ch.logo || "",
+                url: ch.url || ""
+            })).filter(ch => ch.url) : [];
+
+            countBadge.textContent = `${channels.length} canais`;
+
+            if (channels.length === 0) {
+                channelListEl.innerHTML = '<li style="padding:30px; text-align:center; color:#ffcc00;">Nenhum fluxo encontrado.</li>';
+                return;
+            }
+
+            switchTab(0);
+            showChannelOSD(labelText || `${channels.length} canais prontos`);
+        }
+
+        // ==================== CARREGAR LISTA M3U ====================
+        async function loadM3U(customUrl = null) {
+            const urlInput = document.getElementById('m3uUrl');
+            const providedUrl = typeof customUrl === 'string'
+                ? customUrl.trim()
+                : (urlInput ? urlInput.value.trim() : '');
+
+            if (!providedUrl) {
+                removeStorage('lastM3uUrl_v6');
+                applyChannelsList(DEFAULT_M3U_CHANNELS, 'Lista padrão carregada');
+                return;
+            }
+
+            writeStorage('lastM3uUrl_v6', providedUrl);
             channelListEl.innerHTML = '<li style="padding:30px; text-align:center; color:var(--text-muted);">Carregando lista de canais...</li>';
 
             try {
-                const response = await fetch(url);
+                const response = await fetch(providedUrl);
                 if (!response.ok) throw new Error("Servidor não respondeu.");
                 const text = await response.text();
                 parseM3U(text);
@@ -762,7 +813,7 @@
         }
 
         function parseM3U(data) {
-            channels = [];
+            const parsed = [];
             const lines = String(data || '').split('\n');
             let current = null;
 
@@ -778,20 +829,12 @@
                     };
                 } else if (line.startsWith('http') && current) {
                     current.url = line;
-                    channels.push(current);
+                    parsed.push(current);
                     current = null;
                 }
             }
 
-            countBadge.textContent = `${channels.length} canais`;
-
-            if (channels.length === 0) {
-                channelListEl.innerHTML = '<li style="padding:30px; text-align:center; color:#ffcc00;">Nenhum fluxo encontrado.</li>';
-                return;
-            }
-
-            switchTab(0);
-            showChannelOSD(`${channels.length} canais prontos`);
+            applyChannelsList(parsed);
         }
 
         let renderVersion = 0;
@@ -1360,7 +1403,7 @@
             const savedUrl = readStorage('lastM3uUrl_v6');
             if (savedUrl) document.getElementById('m3uUrl').value = savedUrl;
 
-            setTimeout(loadM3U, 300);
+            setTimeout(() => loadM3U(savedUrl || ''), 300);
 
             document.addEventListener('keydown', e => {
                 if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' ','Select',

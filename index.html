@@ -40,7 +40,7 @@
             cursor: auto;
         }
         button, .btn-header, .btn-primary, .btn-scroll, .btn-mini, .tab,
-        .fav-icon, .channel-item, input[type="range"] { cursor: pointer; }
+        .fav-icon, .channel-item, input[type="range"], select.lang-select { cursor: pointer; }
         input[type="text"] { cursor: text; }
 
         /* CABEÇALHO */
@@ -96,6 +96,23 @@
         }
         .btn-header:hover { background: var(--hover); border-color: var(--gold); }
         .btn-header.active-toggle { background: rgba(212, 175, 55, 0.2); border-color: var(--gold); color: #fcf6ba; }
+
+        select.lang-select {
+            background: var(--surface-light);
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            outline: none;
+            transition: all 0.2s;
+        }
+        select.lang-select:hover,
+        select.lang-select:focus-visible {
+            background: var(--hover);
+            border-color: var(--gold);
+        }
 
         /* CONTROLE DE VOLUME NO CABEÇALHO */
         .volume-slider-wrap {
@@ -595,9 +612,17 @@
             <div class="channel-count" id="countBadge">0 canais</div>
         </div>
         <div class="header-actions">
+            <select id="langSelect" class="lang-select tv-focusable" onchange="setLanguage(this.value)" title="Idioma" aria-label="Idioma">
+                <option value="pt-BR">Português (PT-BR)</option>
+                <option value="en-US">English (EN-US)</option>
+                <option value="es-ES">Español (ES-ES)</option>
+                <option value="fr-FR">Français (FR-FR)</option>
+                <option value="de-DE">Deutsch (DE-DE)</option>
+                <option value="it-IT">Italiano (IT-IT)</option>
+            </select>
             <button class="btn-header tv-focusable" id="btnCinemaHeader" onclick="toggleCinemaMode()" title="Expandir Tela de Cinema (M)">🎬 Tela Cinema</button>
-            <button class="btn-header tv-focusable" onclick="toggleFullscreen()" title="Tela Cheia (F)">⛶</button>
-            <button class="btn-header tv-focusable" onclick="showSettings()" title="Opções">⚙️</button>
+            <button class="btn-header tv-focusable" id="btnFullscreenHeader" onclick="toggleFullscreen()" title="Tela Cheia (F)">⛶</button>
+            <button class="btn-header tv-focusable" id="btnSettingsHeader" onclick="showSettings()" title="Opções">⚙️</button>
         </div>
     </header>
 
@@ -625,9 +650,9 @@
             </div>
 
             <div id="errorOverlay" class="error-overlay">
-                <h3 style="color:var(--accent); margin-bottom: 8px;">Falha na reprodução</h3>
+                <h3 id="errorTitle" style="color:var(--accent); margin-bottom: 8px;">Falha na reprodução</h3>
                 <p id="errorMessage" style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;"></p>
-                <button class="btn-primary tv-focusable" onclick="retryPlay()">Tentar Novamente</button>
+                <button class="btn-primary tv-focusable" id="btnRetryPlay" onclick="retryPlay()">Tentar Novamente</button>
             </div>
         </div>
 
@@ -640,16 +665,16 @@
 
             <div class="controls">
                 <input type="text" id="m3uUrl" class="tv-focusable" placeholder="URL da lista M3U (opcional)">
-                <button class="btn-primary tv-focusable" onclick="loadM3U()">🔄 Carregar Lista</button>
+                <button class="btn-primary tv-focusable" id="btnLoadM3U" onclick="loadM3U()">🔄 Carregar Lista</button>
                 <input type="text" id="searchInput" class="tv-focusable" placeholder="🔍 Filtrar por nome..." oninput="filterChannels()">
             </div>
 
             <!-- CONTROLES COMPACTOS: A LISTA TAMBÉM ROLA PELO MOUSE/TOQUE -->
-            <div class="list-scroll-bar" aria-label="Navegação dos canais">
+            <div class="list-scroll-bar" id="listScrollBar" aria-label="Navegação dos canais">
                 <div class="list-scroll-btns">
-                    <button class="btn-scroll tv-focusable" onclick="scrollChannelList(-1)" title="Subir na lista" aria-label="Subir na lista">⌃</button>
-                    <button class="btn-scroll tv-focusable" onclick="scrollChannelList(1)" title="Descer na lista" aria-label="Descer na lista">⌄</button>
-                    <button class="btn-scroll btn-scroll-open tv-focusable" onclick="selectCursorChannel()" title="Abrir canal destacado" aria-label="Abrir canal destacado">▶</button>
+                    <button class="btn-scroll tv-focusable" id="btnScrollUp" onclick="scrollChannelList(-1)" title="Subir na lista" aria-label="Subir na lista">⌃</button>
+                    <button class="btn-scroll tv-focusable" id="btnScrollDown" onclick="scrollChannelList(1)" title="Descer na lista" aria-label="Descer na lista">⌄</button>
+                    <button class="btn-scroll btn-scroll-open tv-focusable" id="btnOpenChannel" onclick="selectCursorChannel()" title="Abrir canal destacado" aria-label="Abrir canal destacado">▶</button>
                 </div>
             </div>
 
@@ -662,30 +687,20 @@
     <!-- MODAL DE CONFIGURAÇÕES -->
     <div id="settingsModal" class="modal" onclick="closeModal(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
-            <h2>Configurações & Controles</h2>
+            <h2 id="modalTitle">Configurações & Controles</h2>
 
             <div class="setting-row">
-                <span>Ponteiro do mouse visível na tela do player</span>
+                <span id="lblPointerEnabled">Ponteiro do mouse visível na tela do player</span>
                 <input type="checkbox" id="chkPointerEnabled" checked onchange="setMousePointerEnabled(this.checked)" style="width:18px; height:18px; accent-color:var(--gold);">
             </div>
             <div class="setting-row">
-                <span>Cursor dourado virtual ativado</span>
+                <span id="lblVirtualCursor">Cursor dourado virtual ativado</span>
                 <input type="checkbox" id="chkVirtualCursor" checked onchange="setVirtualCursorEnabled(this.checked)" style="width:18px; height:18px; accent-color:var(--gold);">
             </div>
             
-            <p style="font-size:0.85rem; color:var(--text-muted); margin: 14px 0; line-height: 1.5;">
-                <strong>Controles e navegação:</strong><br>
-                • <b>Mouse</b>: cursor sempre visível; clique para selecionar campos e canais<br>
-                • <b>Setas ↑ / ↓</b>: navegar pela lista de canais<br>
-                • <b>Enter / Clique</b>: selecionar o canal destacado<br>
-                • <b>Setas ← / → no vídeo</b>: canal anterior / próximo canal<br>
-                • <b>Botão Favorito</b>: salvar ou retirar o canal atual dos favoritos<br>
-                • Os controles do vídeo somem após alguns segundos e reaparecem ao mover o mouse ou usar o controle remoto<br>
-                • <b>Tab / Shift + Tab</b>: avançar ou voltar entre campos e botões<br>
-                • <b>M</b>: Alternar Tela de Cinema | <b>F</b>: Tela Cheia
-            </p>
+            <p id="controlsHelpText" style="font-size:0.85rem; color:var(--text-muted); margin: 14px 0; line-height: 1.5;"></p>
 
-            <button class="btn-primary tv-focusable" style="background:#475569; color:white;" onclick="closeModal()">Fechar Janela</button>
+            <button class="btn-primary tv-focusable" id="btnCloseModal" style="background:#475569; color:white;" onclick="closeModal()">Fechar Janela</button>
         </div>
     </div>
 
@@ -695,6 +710,375 @@
         const errorOverlay = document.getElementById('errorOverlay');
         const errorMsg = document.getElementById('errorMessage');
         const countBadge = document.getElementById('countBadge');
+
+        const I18N = {
+            'pt-BR': {
+                htmlLang: 'pt-BR',
+                pageTitle: 'Helenio TV - WebTV Player Pro v7',
+                langAria: 'Idioma',
+                langTitle: 'Selecionar idioma',
+                channelsCount: (n) => `${n} ${n === 1 ? 'canal' : 'canais'}`,
+                savedCount: (n) => `${n} ${n === 1 ? 'salvo' : 'salvos'}`,
+                cinemaBtn: '🎬 Tela Cinema',
+                cinemaTitle: 'Expandir Tela de Cinema (M)',
+                fullscreenTitle: 'Tela Cheia (F)',
+                settingsTitle: 'Opções',
+                exitCinema: '↩ Voltar',
+                exitCinemaAria: 'Sair da tela de cinema',
+                osdWaiting: 'Aguardando canal...',
+                osdChannelPos: (idx, total) => `Canal ${idx} de ${total}`,
+                prevChannelTitle: 'Canal anterior',
+                nextChannelTitle: 'Próximo canal',
+                favAdd: '☆ Favorito',
+                favRemove: '★ Favorito',
+                favAddTitle: 'Salvar nos favoritos',
+                favRemoveTitle: 'Remover dos favoritos',
+                errorTitle: 'Falha na reprodução',
+                retryBtn: 'Tentar Novamente',
+                tabAll: 'Todos Canais',
+                tabFavs: 'Meus Favoritos',
+                m3uPlaceholder: 'URL da lista M3U (opcional)',
+                loadListBtn: '🔄 Carregar Lista',
+                searchPlaceholder: '🔍 Filtrar por nome...',
+                scrollBarAria: 'Navegação dos canais',
+                scrollUpTitle: 'Subir na lista',
+                scrollDownTitle: 'Descer na lista',
+                openChannelTitle: 'Abrir canal destacado',
+                modalTitle: 'Configurações & Controles',
+                pointerLabel: 'Ponteiro do mouse visível na tela do player',
+                virtualCursorLabel: 'Cursor dourado virtual ativado',
+                closeModalBtn: 'Fechar Janela',
+                defaultChannelName: 'Canal sem Identificação',
+                noStreamsFound: 'Nenhum fluxo encontrado.',
+                noChannelsFound: 'Nenhum canal encontrado.',
+                defaultListLoaded: 'Lista padrão carregada',
+                channelsReady: (n) => `${n} ${n === 1 ? 'canal pronto' : 'canais prontos'}`,
+                loadingList: 'Carregando lista de canais...',
+                fetchFailed: 'Falha na conexão externa.<br>Verifique o link ou CORS.',
+                channelAria: (name) => `Reproduzir ${name}`,
+                favAriaAdd: 'Adicionar aos favoritos',
+                favAriaRemove: 'Remover dos favoritos',
+                signalError: 'Sinal indisponível ou bloqueado pelo servidor de origem.',
+                formatError: 'Formato de vídeo não suportado neste aparelho.',
+                selectChannelFirst: 'Selecione um canal primeiro',
+                addedFav: 'Adicionado aos favoritos',
+                removedFav: 'Removido dos favoritos',
+                controlsHelp: `<strong>Controles e navegação:</strong><br>
+                    • <b>Mouse</b>: cursor sempre visível; clique para selecionar campos e canais<br>
+                    • <b>Setas ↑ / ↓</b>: navegar pela lista de canais<br>
+                    • <b>Enter / Clique</b>: selecionar o canal destacado<br>
+                    • <b>Setas ← / → no vídeo</b>: canal anterior / próximo canal<br>
+                    • <b>Botão Favorito</b>: salvar ou retirar o canal atual dos favoritos<br>
+                    • Os controles do vídeo somem após alguns segundos e reaparecem ao mover o mouse ou usar o controle remoto<br>
+                    • <b>Tab / Shift + Tab</b>: avançar ou voltar entre campos e botões<br>
+                    • <b>M</b>: Alternar Tela de Cinema | <b>F</b>: Tela Cheia`
+            },
+            'en-US': {
+                htmlLang: 'en',
+                pageTitle: 'Helenio TV - WebTV Player Pro v7',
+                langAria: 'Language',
+                langTitle: 'Select language',
+                channelsCount: (n) => `${n} ${n === 1 ? 'channel' : 'channels'}`,
+                savedCount: (n) => `${n} ${n === 1 ? 'saved' : 'saved'}`,
+                cinemaBtn: '🎬 Cinema Mode',
+                cinemaTitle: 'Toggle Cinema Mode (M)',
+                fullscreenTitle: 'Fullscreen (F)',
+                settingsTitle: 'Settings',
+                exitCinema: '↩ Back',
+                exitCinemaAria: 'Exit cinema mode',
+                osdWaiting: 'Waiting for channel...',
+                osdChannelPos: (idx, total) => `Channel ${idx} of ${total}`,
+                prevChannelTitle: 'Previous channel',
+                nextChannelTitle: 'Next channel',
+                favAdd: '☆ Favorite',
+                favRemove: '★ Favorite',
+                favAddTitle: 'Save to favorites',
+                favRemoveTitle: 'Remove from favorites',
+                errorTitle: 'Playback failed',
+                retryBtn: 'Try Again',
+                tabAll: 'All Channels',
+                tabFavs: 'My Favorites',
+                m3uPlaceholder: 'M3U playlist URL (optional)',
+                loadListBtn: '🔄 Load List',
+                searchPlaceholder: '🔍 Filter by name...',
+                scrollBarAria: 'Channel list navigation',
+                scrollUpTitle: 'Move up in list',
+                scrollDownTitle: 'Move down in list',
+                openChannelTitle: 'Open highlighted channel',
+                modalTitle: 'Settings & Controls',
+                pointerLabel: 'Mouse pointer visible on player screen',
+                virtualCursorLabel: 'Golden virtual cursor enabled',
+                closeModalBtn: 'Close Window',
+                defaultChannelName: 'Unidentified Channel',
+                noStreamsFound: 'No streams found.',
+                noChannelsFound: 'No channels found.',
+                defaultListLoaded: 'Default list loaded',
+                channelsReady: (n) => `${n} ${n === 1 ? 'channel ready' : 'channels ready'}`,
+                loadingList: 'Loading channel list...',
+                fetchFailed: 'External connection failed.<br>Check the URL or CORS.',
+                channelAria: (name) => `Play ${name}`,
+                favAriaAdd: 'Add to favorites',
+                favAriaRemove: 'Remove from favorites',
+                signalError: 'Signal unavailable or blocked by origin server.',
+                formatError: 'Video format not supported on this device.',
+                selectChannelFirst: 'Select a channel first',
+                addedFav: 'Added to favorites',
+                removedFav: 'Removed from favorites',
+                controlsHelp: `<strong>Controls & navigation:</strong><br>
+                    • <b>Mouse</b>: cursor always visible; click to select fields and channels<br>
+                    • <b>Arrows ↑ / ↓</b>: navigate channel list<br>
+                    • <b>Enter / Click</b>: select highlighted channel<br>
+                    • <b>Arrows ← / → on video</b>: previous / next channel<br>
+                    • <b>Favorite button</b>: save or remove current channel from favorites<br>
+                    • Video controls hide after a few seconds and reappear on mouse move or remote input<br>
+                    • <b>Tab / Shift + Tab</b>: move forward or backward across fields and buttons<br>
+                    • <b>M</b>: Toggle Cinema Mode | <b>F</b>: Fullscreen`
+            },
+            'es-ES': {
+                htmlLang: 'es',
+                pageTitle: 'Helenio TV - WebTV Player Pro v7',
+                langAria: 'Idioma',
+                langTitle: 'Seleccionar idioma',
+                channelsCount: (n) => `${n} ${n === 1 ? 'canal' : 'canales'}`,
+                savedCount: (n) => `${n} ${n === 1 ? 'guardado' : 'guardados'}`,
+                cinemaBtn: '🎬 Modo Cine',
+                cinemaTitle: 'Alternar Modo Cine (M)',
+                fullscreenTitle: 'Pantalla Completa (F)',
+                settingsTitle: 'Opciones',
+                exitCinema: '↩ Volver',
+                exitCinemaAria: 'Salir del modo cine',
+                osdWaiting: 'Esperando canal...',
+                osdChannelPos: (idx, total) => `Canal ${idx} de ${total}`,
+                prevChannelTitle: 'Canal anterior',
+                nextChannelTitle: 'Siguiente canal',
+                favAdd: '☆ Favorito',
+                favRemove: '★ Favorito',
+                favAddTitle: 'Guardar en favoritos',
+                favRemoveTitle: 'Quitar de favoritos',
+                errorTitle: 'Error de reproducción',
+                retryBtn: 'Reintentar',
+                tabAll: 'Todos los Canales',
+                tabFavs: 'Mis Favoritos',
+                m3uPlaceholder: 'URL de lista M3U (opcional)',
+                loadListBtn: '🔄 Cargar Lista',
+                searchPlaceholder: '🔍 Filtrar por nombre...',
+                scrollBarAria: 'Navegación de canales',
+                scrollUpTitle: 'Subir en la lista',
+                scrollDownTitle: 'Bajar en la lista',
+                openChannelTitle: 'Abrir canal resaltado',
+                modalTitle: 'Configuración y Controles',
+                pointerLabel: 'Puntero del ratón visible en el reproductor',
+                virtualCursorLabel: 'Cursor virtual dorado activado',
+                closeModalBtn: 'Cerrar Ventana',
+                defaultChannelName: 'Canal sin Identificación',
+                noStreamsFound: 'No se encontraron transmisiones.',
+                noChannelsFound: 'No se encontraron canales.',
+                defaultListLoaded: 'Lista predeterminada cargada',
+                channelsReady: (n) => `${n} ${n === 1 ? 'canal listo' : 'canales listos'}`,
+                loadingList: 'Cargando lista de canales...',
+                fetchFailed: 'Error de conexión externa.<br>Verifica el enlace o CORS.',
+                channelAria: (name) => `Reproducir ${name}`,
+                favAriaAdd: 'Añadir a favoritos',
+                favAriaRemove: 'Quitar de favoritos',
+                signalError: 'Señal no disponible o bloqueada por el servidor de origen.',
+                formatError: 'Formato de video no compatible con este dispositivo.',
+                selectChannelFirst: 'Selecciona un canal primero',
+                addedFav: 'Añadido a favoritos',
+                removedFav: 'Quitado de favoritos',
+                controlsHelp: `<strong>Controles y navegación:</strong><br>
+                    • <b>Ratón</b>: cursor siempre visible; haz clic para seleccionar campos y canales<br>
+                    • <b>Flechas ↑ / ↓</b>: navegar por la lista de canales<br>
+                    • <b>Enter / Clic</b>: seleccionar el canal resaltado<br>
+                    • <b>Flechas ← / → en el video</b>: canal anterior / siguiente canal<br>
+                    • <b>Botón Favorito</b>: guardar o quitar el canal actual de favoritos<br>
+                    • Los controles del video se ocultan tras unos segundos y vuelven al mover el ratón o usar el mando<br>
+                    • <b>Tab / Shift + Tab</b>: avanzar o retroceder entre campos y botones<br>
+                    • <b>M</b>: Alternar Modo Cine | <b>F</b>: Pantalla Completa`
+            },
+            'fr-FR': {
+                htmlLang: 'fr',
+                pageTitle: 'Helenio TV - WebTV Player Pro v7',
+                langAria: 'Langue',
+                langTitle: 'Choisir la langue',
+                channelsCount: (n) => `${n} ${n === 1 ? 'chaîne' : 'chaînes'}`,
+                savedCount: (n) => `${n} ${n === 1 ? 'enregistrée' : 'enregistrées'}`,
+                cinemaBtn: '🎬 Mode Cinéma',
+                cinemaTitle: 'Basculer Mode Cinéma (M)',
+                fullscreenTitle: 'Plein Écran (F)',
+                settingsTitle: 'Options',
+                exitCinema: '↩ Retour',
+                exitCinemaAria: 'Quitter le mode cinéma',
+                osdWaiting: 'En attente de chaîne...',
+                osdChannelPos: (idx, total) => `Chaîne ${idx} sur ${total}`,
+                prevChannelTitle: 'Chaîne précédente',
+                nextChannelTitle: 'Chaîne suivante',
+                favAdd: '☆ Favori',
+                favRemove: '★ Favori',
+                favAddTitle: 'Ajouter aux favoris',
+                favRemoveTitle: 'Retirer des favoris',
+                errorTitle: 'Échec de la lecture',
+                retryBtn: 'Réessayer',
+                tabAll: 'Toutes les Chaînes',
+                tabFavs: 'Mes Favoris',
+                m3uPlaceholder: 'URL de la liste M3U (facultatif)',
+                loadListBtn: '🔄 Charger la Liste',
+                searchPlaceholder: '🔍 Filtrer par nom...',
+                scrollBarAria: 'Navigation des chaînes',
+                scrollUpTitle: 'Monter dans la liste',
+                scrollDownTitle: 'Descendre dans la liste',
+                openChannelTitle: 'Ouvrir la chaîne sélectionnée',
+                modalTitle: 'Paramètres & Contrôles',
+                pointerLabel: 'Pointeur de souris visible sur le lecteur',
+                virtualCursorLabel: 'Curseur virtuel doré activé',
+                closeModalBtn: 'Fermer la Fenêtre',
+                defaultChannelName: 'Chaîne non Identifiée',
+                noStreamsFound: 'Aucun flux trouvé.',
+                noChannelsFound: 'Aucune chaîne trouvée.',
+                defaultListLoaded: 'Liste par défaut chargée',
+                channelsReady: (n) => `${n} ${n === 1 ? 'chaîne prête' : 'chaînes prêtes'}`,
+                loadingList: 'Chargement de la liste des chaînes...',
+                fetchFailed: 'Échec de la connexion externe.<br>Vérifiez le lien ou CORS.',
+                channelAria: (name) => `Lire ${name}`,
+                favAriaAdd: 'Ajouter aux favoris',
+                favAriaRemove: 'Retirer des favoris',
+                signalError: 'Signal indisponible ou bloqué par le serveur source.',
+                formatError: 'Format vidéo non pris en charge sur cet appareil.',
+                selectChannelFirst: "Sélectionnez d'abord une chaîne",
+                addedFav: 'Ajouté aux favoris',
+                removedFav: 'Retiré des favoris',
+                controlsHelp: `<strong>Contrôles et navigation :</strong><br>
+                    • <b>Souris</b> : curseur toujours visible ; cliquez pour sélectionner champs et chaînes<br>
+                    • <b>Flèches ↑ / ↓</b> : naviguer dans la liste des chaînes<br>
+                    • <b>Entrée / Clic</b> : sélectionner la chaîne mise en surbrillance<br>
+                    • <b>Flèches ← / → sur la vidéo</b> : chaîne précédente / suivante<br>
+                    • <b>Bouton Favori</b> : ajouter ou retirer la chaîne actuelle des favoris<br>
+                    • Les contrôles vidéo disparaissent après quelques secondes et réapparaissent au mouvement de la souris ou de la télécommande<br>
+                    • <b>Tab / Maj + Tab</b> : avancer ou reculer entre champs et boutons<br>
+                    • <b>M</b> : Mode Cinéma | <b>F</b> : Plein Écran`
+            },
+            'de-DE': {
+                htmlLang: 'de',
+                pageTitle: 'Helenio TV - WebTV Player Pro v7',
+                langAria: 'Sprache',
+                langTitle: 'Sprache auswählen',
+                channelsCount: (n) => `${n} ${n === 1 ? 'Sender' : 'Sender'}`,
+                savedCount: (n) => `${n} ${n === 1 ? 'gespeichert' : 'gespeichert'}`,
+                cinemaBtn: '🎬 Kinomodus',
+                cinemaTitle: 'Kinomodus umschalten (M)',
+                fullscreenTitle: 'Vollbild (F)',
+                settingsTitle: 'Optionen',
+                exitCinema: '↩ Zurück',
+                exitCinemaAria: 'Kinomodus beenden',
+                osdWaiting: 'Warte auf Sender...',
+                osdChannelPos: (idx, total) => `Sender ${idx} von ${total}`,
+                prevChannelTitle: 'Vorheriger Sender',
+                nextChannelTitle: 'Nächster Sender',
+                favAdd: '☆ Favorit',
+                favRemove: '★ Favorit',
+                favAddTitle: 'Zu Favoriten hinzufügen',
+                favRemoveTitle: 'Aus Favoriten entfernen',
+                errorTitle: 'Wiedergabefehler',
+                retryBtn: 'Erneut versuchen',
+                tabAll: 'Alle Sender',
+                tabFavs: 'Meine Favoriten',
+                m3uPlaceholder: 'M3U-Listen-URL (optional)',
+                loadListBtn: '🔄 Liste laden',
+                searchPlaceholder: '🔍 Nach Namen filtern...',
+                scrollBarAria: 'Sendernavigation',
+                scrollUpTitle: 'In der Liste nach oben',
+                scrollDownTitle: 'In der Liste nach unten',
+                openChannelTitle: 'Markierten Sender öffnen',
+                modalTitle: 'Einstellungen & Steuerung',
+                pointerLabel: 'Mauszeiger im Player sichtbar',
+                virtualCursorLabel: 'Goldener virtueller Cursor aktiviert',
+                closeModalBtn: 'Fenster schließen',
+                defaultChannelName: 'Unbekannter Sender',
+                noStreamsFound: 'Keine Streams gefunden.',
+                noChannelsFound: 'Keine Sender gefunden.',
+                defaultListLoaded: 'Standardliste geladen',
+                channelsReady: (n) => `${n} ${n === 1 ? 'Sender bereit' : 'Sender bereit'}`,
+                loadingList: 'Senderliste wird geladen...',
+                fetchFailed: 'Externe Verbindung fehlgeschlagen.<br>Link oder CORS prüfen.',
+                channelAria: (name) => `${name} abspielen`,
+                favAriaAdd: 'Zu Favoriten hinzufügen',
+                favAriaRemove: 'Aus Favoriten entfernen',
+                signalError: 'Signal nicht verfügbar oder vom Quellserver blockiert.',
+                formatError: 'Videoformat wird auf diesem Gerät nicht unterstützt.',
+                selectChannelFirst: 'Wählen Sie zuerst einen Sender',
+                addedFav: 'Zu Favoriten hinzugefügt',
+                removedFav: 'Aus Favoriten entfernt',
+                controlsHelp: `<strong>Steuerung & Navigation:</strong><br>
+                    • <b>Maus</b>: Zeiger stets sichtbar; klicken zum Auswählen von Feldern und Sendern<br>
+                    • <b>Pfeile ↑ / ↓</b>: durch die Senderliste navigieren<br>
+                    • <b>Enter / Klick</b>: markierten Sender auswählen<br>
+                    • <b>Pfeile ← / → im Video</b>: vorheriger / nächster Sender<br>
+                    • <b>Favoriten-Button</b>: aktuellen Sender speichern oder entfernen<br>
+                    • Videosteuerung blendet nach wenigen Sekunden aus und erscheint bei Maus- oder Fernbedienungseingabe erneut<br>
+                    • <b>Tab / Umschalt + Tab</b>: zwischen Feldern und Buttons wechseln<br>
+                    • <b>M</b>: Kinomodus | <b>F</b>: Vollbild`
+            },
+            'it-IT': {
+                htmlLang: 'it',
+                pageTitle: 'Helenio TV - WebTV Player Pro v7',
+                langAria: 'Lingua',
+                langTitle: 'Seleziona lingua',
+                channelsCount: (n) => `${n} ${n === 1 ? 'canale' : 'canali'}`,
+                savedCount: (n) => `${n} ${n === 1 ? 'salvato' : 'salvati'}`,
+                cinemaBtn: '🎬 Modalità Cinema',
+                cinemaTitle: 'Attiva/Disattiva Modalità Cinema (M)',
+                fullscreenTitle: 'Schermo Intero (F)',
+                settingsTitle: 'Opzioni',
+                exitCinema: '↩ Indietro',
+                exitCinemaAria: 'Esci dalla modalità cinema',
+                osdWaiting: 'In attesa del canale...',
+                osdChannelPos: (idx, total) => `Canale ${idx} di ${total}`,
+                prevChannelTitle: 'Canale precedente',
+                nextChannelTitle: 'Canale successivo',
+                favAdd: '☆ Preferito',
+                favRemove: '★ Preferito',
+                favAddTitle: 'Salva nei preferiti',
+                favRemoveTitle: 'Rimuovi dai preferiti',
+                errorTitle: 'Errore di riproduzione',
+                retryBtn: 'Riprova',
+                tabAll: 'Tutti i Canali',
+                tabFavs: 'I Miei Preferiti',
+                m3uPlaceholder: 'URL lista M3U (facoltativo)',
+                loadListBtn: '🔄 Carica Lista',
+                searchPlaceholder: '🔍 Filtra per nome...',
+                scrollBarAria: 'Navigazione canali',
+                scrollUpTitle: 'Scorri su nella lista',
+                scrollDownTitle: 'Scorri giù nella lista',
+                openChannelTitle: 'Apri canale evidenziato',
+                modalTitle: 'Impostazioni & Controlli',
+                pointerLabel: 'Puntatore del mouse visibile sul player',
+                virtualCursorLabel: 'Cursore virtuale dorato attivo',
+                closeModalBtn: 'Chiudi Finestra',
+                defaultChannelName: 'Canale non Identificato',
+                noStreamsFound: 'Nessun flusso trovato.',
+                noChannelsFound: 'Nessun canale trovato.',
+                defaultListLoaded: 'Lista predefinita caricata',
+                channelsReady: (n) => `${n} ${n === 1 ? 'canale pronto' : 'canali pronti'}`,
+                loadingList: 'Caricamento lista canali...',
+                fetchFailed: 'Connessione esterna non riuscita.<br>Controlla il link o CORS.',
+                channelAria: (name) => `Riproduci ${name}`,
+                favAriaAdd: 'Aggiungi ai preferiti',
+                favAriaRemove: 'Rimuovi dai preferiti',
+                signalError: 'Segnale non disponibile o bloccato dal server di origine.',
+                formatError: 'Formato video non supportato su questo dispositivo.',
+                selectChannelFirst: 'Seleziona prima un canale',
+                addedFav: 'Aggiunto ai preferiti',
+                removedFav: 'Rimosso dai preferiti',
+                controlsHelp: `<strong>Controlli e navigazione:</strong><br>
+                    • <b>Mouse</b>: cursore sempre visibile; clicca per selezionare campi e canali<br>
+                    • <b>Frecce ↑ / ↓</b>: naviga nell'elenco canali<br>
+                    • <b>Invio / Clic</b>: seleziona il canale evidenziato<br>
+                    • <b>Frecce ← / → sul video</b>: canale precedente / successivo<br>
+                    • <b>Pulsante Preferito</b>: salva o rimuovi il canale corrente dai preferiti<br>
+                    • I controlli video scompaiono dopo pochi secondi e riappaiono muovendo il mouse o il telecomando<br>
+                    • <b>Tab / Maiusc + Tab</b>: sposta il focus tra campi e pulsanti<br>
+                    • <b>M</b>: Modalità Cinema | <b>F</b>: Schermo Intero`
+            }
+        };
 
         // Lista padrão embutida no aplicativo; outra lista só é carregada se fornecida.
         const DEFAULT_M3U_CHANNELS = [
@@ -736,6 +1120,143 @@
             } catch (e) {}
         }
 
+        function detectInitialLanguage() {
+            const saved = readStorage('appLang_v7');
+            if (saved && I18N[saved]) return saved;
+            const nav = (navigator.language || '').toLowerCase();
+            if (nav.startsWith('en')) return 'en-US';
+            if (nav.startsWith('es')) return 'es-ES';
+            if (nav.startsWith('fr')) return 'fr-FR';
+            if (nav.startsWith('de')) return 'de-DE';
+            if (nav.startsWith('it')) return 'it-IT';
+            return 'pt-BR';
+        }
+
+        let currentLang = detectInitialLanguage();
+
+        function t(key, ...args) {
+            const dict = I18N[currentLang] || I18N['pt-BR'];
+            const entry = dict[key] !== undefined ? dict[key] : I18N['pt-BR'][key];
+            return typeof entry === 'function' ? entry(...args) : entry;
+        }
+
+        function setLanguage(lang, rerender = true) {
+            if (!I18N[lang]) return;
+            currentLang = lang;
+            writeStorage('appLang_v7', lang);
+            document.documentElement.lang = t('htmlLang');
+            document.title = t('pageTitle');
+
+            const langSelect = document.getElementById('langSelect');
+            if (langSelect) {
+                langSelect.value = lang;
+                langSelect.setAttribute('aria-label', t('langAria'));
+                langSelect.title = t('langTitle');
+            }
+
+            const btnCinema = document.getElementById('btnCinemaHeader');
+            if (btnCinema) {
+                btnCinema.textContent = t('cinemaBtn');
+                btnCinema.title = t('cinemaTitle');
+            }
+
+            const btnFs = document.getElementById('btnFullscreenHeader');
+            if (btnFs) btnFs.title = t('fullscreenTitle');
+
+            const btnCfg = document.getElementById('btnSettingsHeader');
+            if (btnCfg) btnCfg.title = t('settingsTitle');
+
+            const btnExit = document.getElementById('btnExitCinema');
+            if (btnExit) {
+                btnExit.textContent = t('exitCinema');
+                btnExit.setAttribute('aria-label', t('exitCinemaAria'));
+            }
+
+            const osdTitle = document.getElementById('osdTitle');
+            if (osdTitle && !currentChannel) osdTitle.textContent = t('osdWaiting');
+
+            const btnPrev = document.getElementById('btnPreviousChannel');
+            if (btnPrev) {
+                btnPrev.title = t('prevChannelTitle');
+                btnPrev.setAttribute('aria-label', t('prevChannelTitle'));
+            }
+
+            const btnNext = document.getElementById('btnNextChannel');
+            if (btnNext) {
+                btnNext.title = t('nextChannelTitle');
+                btnNext.setAttribute('aria-label', t('nextChannelTitle'));
+            }
+
+            updateVideoFavoriteButton();
+
+            const errTitle = document.getElementById('errorTitle');
+            if (errTitle) errTitle.textContent = t('errorTitle');
+
+            const btnRetry = document.getElementById('btnRetryPlay');
+            if (btnRetry) btnRetry.textContent = t('retryBtn');
+
+            const tab0 = document.getElementById('tab0');
+            if (tab0) tab0.textContent = t('tabAll');
+
+            const tab1 = document.getElementById('tab1');
+            if (tab1) tab1.textContent = t('tabFavs');
+
+            const m3uInput = document.getElementById('m3uUrl');
+            if (m3uInput) m3uInput.placeholder = t('m3uPlaceholder');
+
+            const btnLoad = document.getElementById('btnLoadM3U');
+            if (btnLoad) btnLoad.textContent = t('loadListBtn');
+
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) searchInput.placeholder = t('searchPlaceholder');
+
+            const scrollBar = document.getElementById('listScrollBar');
+            if (scrollBar) scrollBar.setAttribute('aria-label', t('scrollBarAria'));
+
+            const btnUp = document.getElementById('btnScrollUp');
+            if (btnUp) {
+                btnUp.title = t('scrollUpTitle');
+                btnUp.setAttribute('aria-label', t('scrollUpTitle'));
+            }
+
+            const btnDown = document.getElementById('btnScrollDown');
+            if (btnDown) {
+                btnDown.title = t('scrollDownTitle');
+                btnDown.setAttribute('aria-label', t('scrollDownTitle'));
+            }
+
+            const btnOpen = document.getElementById('btnOpenChannel');
+            if (btnOpen) {
+                btnOpen.title = t('openChannelTitle');
+                btnOpen.setAttribute('aria-label', t('openChannelTitle'));
+            }
+
+            const modalTitle = document.getElementById('modalTitle');
+            if (modalTitle) modalTitle.textContent = t('modalTitle');
+
+            const lblPtr = document.getElementById('lblPointerEnabled');
+            if (lblPtr) lblPtr.textContent = t('pointerLabel');
+
+            const lblCur = document.getElementById('lblVirtualCursor');
+            if (lblCur) lblCur.textContent = t('virtualCursorLabel');
+
+            const helpText = document.getElementById('controlsHelpText');
+            if (helpText) helpText.innerHTML = t('controlsHelp');
+
+            const btnClose = document.getElementById('btnCloseModal');
+            if (btnClose) btnClose.textContent = t('closeModalBtn');
+
+            if (currentTab === 1) {
+                countBadge.textContent = t('savedCount', favorites.length);
+            } else {
+                countBadge.textContent = t('channelsCount', channels.length);
+            }
+
+            if (rerender && channels.length > 0) {
+                filterChannels();
+            }
+        }
+
         function loadFavorites() {
             try {
                 const parsed = JSON.parse(readStorage('favorites_v6', '[]'));
@@ -770,20 +1291,20 @@
 
         function applyChannelsList(list, labelText = null) {
             channels = Array.isArray(list) ? list.map(ch => ({
-                name: ch.name || "Canal sem Identificação",
+                name: ch.name || t('defaultChannelName'),
                 logo: ch.logo || "",
                 url: ch.url || ""
             })).filter(ch => ch.url) : [];
 
-            countBadge.textContent = `${channels.length} canais`;
+            countBadge.textContent = t('channelsCount', channels.length);
 
             if (channels.length === 0) {
-                channelListEl.innerHTML = '<li style="padding:30px; text-align:center; color:#ffcc00;">Nenhum fluxo encontrado.</li>';
+                channelListEl.innerHTML = `<li style="padding:30px; text-align:center; color:#ffcc00;">${t('noStreamsFound')}</li>`;
                 return;
             }
 
             switchTab(0);
-            showChannelOSD(labelText || `${channels.length} canais prontos`);
+            showChannelOSD(labelText || t('channelsReady', channels.length));
         }
 
         // ==================== CARREGAR LISTA M3U ====================
@@ -795,20 +1316,20 @@
 
             if (!providedUrl) {
                 removeStorage('lastM3uUrl_v6');
-                applyChannelsList(DEFAULT_M3U_CHANNELS, 'Lista padrão carregada');
+                applyChannelsList(DEFAULT_M3U_CHANNELS, t('defaultListLoaded'));
                 return;
             }
 
             writeStorage('lastM3uUrl_v6', providedUrl);
-            channelListEl.innerHTML = '<li style="padding:30px; text-align:center; color:var(--text-muted);">Carregando lista de canais...</li>';
+            channelListEl.innerHTML = `<li style="padding:30px; text-align:center; color:var(--text-muted);">${t('loadingList')}</li>`;
 
             try {
                 const response = await fetch(providedUrl);
-                if (!response.ok) throw new Error("Servidor não respondeu.");
+                if (!response.ok) throw new Error("HTTP");
                 const text = await response.text();
                 parseM3U(text);
             } catch (err) {
-                channelListEl.innerHTML = '<li style="padding:30px; color:var(--accent); text-align:center; font-size:0.9rem;">Falha na conexão externa.<br>Verifique o link ou CORS.</li>';
+                channelListEl.innerHTML = `<li style="padding:30px; color:var(--accent); text-align:center; font-size:0.9rem;">${t('fetchFailed')}</li>`;
             }
         }
 
@@ -823,7 +1344,7 @@
                     const name = line.split(',').pop().trim();
                     const logoMatch = line.match(/tvg-logo="([^"]+)"/i);
                     current = {
-                        name: name || "Canal sem Identificação",
+                        name: name || t('defaultChannelName'),
                         logo: logoMatch ? logoMatch[1] : "",
                         url: ""
                     };
@@ -846,7 +1367,7 @@
             channelListEl.innerHTML = '';
 
             if (list.length === 0) {
-                channelListEl.innerHTML = '<li style="padding:20px;text-align:center;color:var(--text-muted);font-size:.9rem;">Nenhum canal encontrado.</li>';
+                channelListEl.innerHTML = `<li style="padding:20px;text-align:center;color:var(--text-muted);font-size:.9rem;">${t('noChannelsFound')}</li>`;
                 return;
             }
 
@@ -858,13 +1379,14 @@
 
                 for (let i = start; i < end; i++) {
                     const ch = list[i];
+                    const displayName = ch.name || t('defaultChannelName');
                     const isFav = favorites.some(f => f.url === ch.url);
                     const li = document.createElement('li');
                     li.className = 'channel-item tv-focusable';
                     li.dataset.index = String(i);
                     li.tabIndex = 0;
                     li.setAttribute('role', 'button');
-                    li.setAttribute('aria-label', `Reproduzir ${ch.name}`);
+                    li.setAttribute('aria-label', t('channelAria', displayName));
 
                     if (currentChannel && currentChannel.url === ch.url) li.classList.add('active');
                     if (i === cursorIndex) li.classList.add('cursor-selected');
@@ -882,13 +1404,13 @@
 
                     const name = document.createElement('div');
                     name.className = 'channel-name';
-                    name.textContent = ch.name || 'Canal sem identificação';
+                    name.textContent = displayName;
                     li.appendChild(name);
 
                     const fav = document.createElement('span');
                     fav.className = `fav-icon ${isFav ? 'active' : ''}`;
                     fav.textContent = '★';
-                    fav.setAttribute('aria-label', isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos');
+                    fav.setAttribute('aria-label', isFav ? t('favAriaRemove') : t('favAriaAdd'));
                     li.appendChild(fav);
 
                     li.addEventListener('focus', () => setTvFocus(li));
@@ -980,7 +1502,7 @@
                                 hls.recoverMediaError();
                                 break;
                             default:
-                                showPlaybackError("Sinal indisponível ou bloqueado pelo servidor de origem.");
+                                showPlaybackError(t('signalError'));
                                 break;
                         }
                     }
@@ -995,7 +1517,7 @@
                 video.src = ch.url;
                 const playPromise = video.play();
                 if (playPromise && typeof playPromise.catch === 'function') {
-                    playPromise.catch(() => showPlaybackError("Formato de vídeo não suportado neste aparelho."));
+                    playPromise.catch(() => showPlaybackError(t('formatError')));
                 }
             }
         }
@@ -1021,7 +1543,7 @@
 
         function toggleCurrentFavorite() {
             if (!currentChannel) {
-                showChannelOSD('Selecione um canal primeiro');
+                showChannelOSD(t('selectChannelFirst'));
                 showVideoControls();
                 return;
             }
@@ -1030,8 +1552,8 @@
             showVideoControls();
             showChannelOSD(
                 favorites.some(ch => ch.url === currentChannel.url)
-                    ? 'Adicionado aos favoritos'
-                    : 'Removido dos favoritos'
+                    ? t('addedFav')
+                    : t('removedFav')
             );
         }
 
@@ -1039,9 +1561,9 @@
             const button = document.getElementById('btnVideoFavorite');
             if (!button) return;
             const saved = Boolean(currentChannel && favorites.some(ch => ch.url === currentChannel.url));
-            button.textContent = saved ? '★ Favorito' : '☆ Favorito';
+            button.textContent = saved ? t('favRemove') : t('favAdd');
             button.classList.toggle('favorite-active', saved);
-            button.title = saved ? 'Remover dos favoritos' : 'Salvar nos favoritos';
+            button.title = saved ? t('favRemoveTitle') : t('favAddTitle');
             button.setAttribute('aria-label', button.title);
         }
 
@@ -1101,7 +1623,9 @@
             if (!osd) return;
             const idx = displayedList.findIndex(c => c.name === name);
             document.getElementById('osdTitle').textContent = name;
-            document.getElementById('osdSub').textContent = idx >= 0 ? `Canal ${idx + 1} de ${displayedList.length}` : 'Helenio TV Pro';
+            document.getElementById('osdSub').textContent = idx >= 0
+                ? t('osdChannelPos', idx + 1, displayedList.length)
+                : 'Helenio TV Pro';
             
             osd.classList.add('visible');
             clearTimeout(osdTimer);
@@ -1157,10 +1681,10 @@
             document.getElementById('searchInput').value = '';
             
             if (tabIndex === 1) {
-                countBadge.textContent = `${favorites.length} salvos`;
+                countBadge.textContent = t('savedCount', favorites.length);
                 renderChannels(favorites);
             } else {
-                countBadge.textContent = `${channels.length} canais`;
+                countBadge.textContent = t('channelsCount', channels.length);
                 renderChannels(channels);
             }
         }
@@ -1390,6 +1914,7 @@
 
 
         window.addEventListener('DOMContentLoaded', () => {
+            setLanguage(currentLang, false);
             setupTvCursorNavigation();
             setVirtualCursorEnabled(virtualCursorEnabled);
             const cursorSetting = document.getElementById('chkVirtualCursor');
